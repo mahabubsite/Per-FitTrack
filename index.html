@@ -1,0 +1,2228 @@
+<!DOCTYPE html>
+<html lang="bn" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Per-FitTrack">
+    <link rel="apple-touch-icon" href="./logo.png">
+    <link rel="icon" type="image/png" href="./logo.png">
+    <title>Per-FitTrack - Personal Gym & Fitness App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Hind Siliguri', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Hind Siliguri', 'Inter', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        /* Hide scrollbar for app-like feel */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        .app-container {
+            max-width: 520px;
+            margin: 0 auto;
+            min-height: 100vh;
+            background-color: #0f172a;
+            box-shadow: 0 0 40px rgba(0,0,0,0.6);
+            position: relative;
+        }
+        @media (min-width: 768px) {
+            .app-container {
+                max-width: 960px;
+                border-left: 1px solid #1e293b;
+                border-right: 1px solid #1e293b;
+            }
+        }
+        .pin-dot {
+            transition: all 0.2s ease;
+        }
+        .pin-dot.filled {
+            background-color: #10b981;
+            transform: scale(1.2);
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+        }
+        /* Pattern Lock Styles */
+        .pattern-grid {
+            touch-action: none;
+            user-select: none;
+        }
+        .pattern-node {
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        .pattern-node.active {
+            background-color: #10b981;
+            border-color: #34d399;
+            transform: scale(1.25);
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.7);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 select-none">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
+
+    <!-- ========================================== -->
+    <!-- 0. SPLASH SCREEN (PREVENTS LOGIN FLASH)    -->
+    <!-- ========================================== -->
+    <div id="splash-screen" class="fixed inset-0 z-[60] bg-slate-950 flex flex-col items-center justify-center p-6 transition-opacity duration-300">
+        <div id="splash-logo-box" class="mb-4 animate-pulse"></div>
+        <h1 class="text-2xl font-bold text-white tracking-tight">Per-<span class="text-emerald-400">FitTrack</span></h1>
+        <p class="text-xs text-slate-400 mt-1">লোড হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...</p>
+        <div class="w-36 h-1 bg-slate-800 rounded-full overflow-hidden mt-5">
+            <div class="w-1/2 h-full bg-emerald-500 rounded-full animate-[bounce_1s_infinite]"></div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 1. AUTHENTICATION SCREEN (LOGIN / SIGNUP)  -->
+    <!-- ========================================== -->
+    <div id="auth-screen" class="fixed inset-0 z-50 hidden bg-slate-950 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
+            <div class="text-center mb-6">
+                <div id="auth-logo-box" class="mx-auto mb-3 flex justify-center"></div>
+                <h1 class="text-2xl font-bold text-white">Per-<span class="text-emerald-400">FitTrack</span></h1>
+                <p class="text-xs text-slate-400 mt-1">আপনার ব্যক্তিগত জিম ও ফিটনেস সঙ্গী</p>
+            </div>
+
+            <!-- Auth Tabs -->
+            <div class="grid grid-cols-2 bg-slate-950 p-1 rounded-xl border border-slate-800 mb-5">
+                <button type="button" id="tab-login" onclick="switchAuthMode('login')" class="py-2 text-sm font-semibold rounded-lg bg-emerald-500 text-slate-950 transition">লগইন (Login)</button>
+                <button type="button" id="tab-signup" onclick="switchAuthMode('signup')" class="py-2 text-sm font-semibold rounded-lg text-slate-400 hover:text-white transition">নতুন অ্যাকাউন্ট</button>
+            </div>
+
+            <form id="auth-form" onsubmit="handleEmailAuth(event)" class="space-y-4">
+                <div id="signup-name-field" class="hidden">
+                    <label class="block text-xs text-slate-400 mb-1">আপনার নাম</label>
+                    <input type="text" id="auth-name" placeholder="যেমন: রাকিব হাসান" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">ইমেইল (Email)</label>
+                    <input type="email" id="auth-email" required placeholder="example@gmail.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">পাসওয়ার্ড (Password)</label>
+                    <input type="password" id="auth-password" required minlength="6" placeholder="কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                </div>
+
+                <button type="submit" id="auth-submit-btn" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition">
+                    লগইন করুন
+                </button>
+            </form>
+
+            <div class="relative my-5">
+                <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-800"></div></div>
+                <div class="relative flex justify-center text-xs"><span class="bg-slate-900 px-3 text-slate-500">অথবা</span></div>
+            </div>
+
+            <button type="button" onclick="handleGoogleLogin()" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-medium text-sm flex items-center justify-center gap-2 transition">
+                <i class="fa-brands fa-google text-rose-400"></i>
+                <span>Google দিয়ে চালিয়ে যান</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 2. APP LOCK SCREEN (PIN & PATTERN SUPPORT) -->
+    <!-- ========================================== -->
+    <div id="pin-lock-screen" class="fixed inset-0 z-50 hidden bg-slate-950 flex flex-col items-center justify-center p-6">
+        <div class="w-full max-w-xs text-center">
+            <div id="lock-logo-box" class="mx-auto mb-3 flex justify-center"></div>
+            <h2 class="text-xl font-bold text-white">Per-FitTrack লক করা আছে</h2>
+            <p class="text-xs text-slate-400 mt-1" id="pin-prompt-text">প্রবেশ করতে আপনার লক খুলুন</p>
+
+            <!-- PIN MODE UI -->
+            <div id="lock-mode-pin" class="mt-6">
+                <div class="flex justify-center gap-4 mb-7">
+                    <div class="pin-dot w-4 h-4 rounded-full border-2 border-slate-600" id="dot-0"></div>
+                    <div class="pin-dot w-4 h-4 rounded-full border-2 border-slate-600" id="dot-1"></div>
+                    <div class="pin-dot w-4 h-4 rounded-full border-2 border-slate-600" id="dot-2"></div>
+                    <div class="pin-dot w-4 h-4 rounded-full border-2 border-slate-600" id="dot-3"></div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3 max-w-[260px] mx-auto">
+                    <button onclick="enterPinDigit('1')" class="h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-xl font-bold text-white border border-slate-800 transition">1</button>
+                    <button onclick="enterPinDigit('2')" class="h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-xl font-bold text-white border border-slate-800 transition">2</button>
+                    <button onclick="enterPinDigit('3')" class="h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-xl font-bold text-white border border-slate-800 transition">3</button>
+                    <button onclick="enterPinDigit('4')" class="h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-xl font-bold text-white border border-slate-800 transition">4</button>
+                    <button onclick="enterPinDigit('5')" class="h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-xl font-bold text-white border border-slate-800 transition">5</button>
+                    <button onclick="enterPinDigit('6')" class="h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-xl font-bold text-white border border-slate-800 transition">6</button>
+                    <button onclick="enterPinDigit('7')" class="h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-xl font-bold text-white border border-slate-800 transition">7</button>
+                    <button onclick="enterPinDigit('8')" class="h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-xl font-bold text-white border border-slate-800 transition">8</button>
+                    <button onclick="enterPinDigit('9')" class="h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-xl font-bold text-white border border-slate-800 transition">9</button>
+                    <button onclick="logoutUser()" class="h-14 rounded-2xl bg-slate-900/50 hover:bg-rose-500/20 text-xs font-medium text-rose-400 border border-slate-800/50 transition">লগআউট</button>
+                    <button onclick="enterPinDigit('0')" class="h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-xl font-bold text-white border border-slate-800 transition">0</button>
+                    <button onclick="backspacePin()" class="h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-lg text-slate-400 border border-slate-800 transition"><i class="fa-solid fa-delete-left"></i></button>
+                </div>
+            </div>
+
+            <!-- PATTERN MODE UI -->
+            <div id="lock-mode-pattern" class="hidden mt-6">
+                <div class="relative w-[240px] h-[240px] mx-auto bg-slate-900/60 border border-slate-800 rounded-3xl p-4 pattern-grid" id="unlock-pattern-box">
+                    <svg id="unlock-pattern-svg" class="absolute inset-0 w-full h-full pointer-events-none"></svg>
+                    <div class="grid grid-cols-3 gap-6 w-full h-full place-items-center relative z-10">
+                        <div data-node="1" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                        <div data-node="2" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                        <div data-node="3" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                        <div data-node="4" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                        <div data-node="5" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                        <div data-node="6" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                        <div data-node="7" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                        <div data-node="8" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                        <div data-node="9" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                    </div>
+                </div>
+                <button onclick="logoutUser()" class="mt-6 px-4 py-2 rounded-xl bg-slate-900 text-xs font-medium text-rose-400 border border-slate-800">অ্যাকাউন্ট লগআউট করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 3. MAIN MOBILE-FIRST APP CONTAINER         -->
+    <!-- ========================================== -->
+    <div id="main-app" class="app-container hidden pb-24">
+        
+        <!-- Top App Bar -->
+        <header class="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div id="header-logo-box"></div>
+                <div>
+                    <h1 class="text-base font-bold text-white leading-tight">Per-<span class="text-emerald-400">FitTrack</span></h1>
+                    <p class="text-[11px] text-slate-400" id="header-user-greeting">স্বাগতম!</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="header-install-btn" onclick="triggerPwaInstall()" class="hidden px-2.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-400 text-xs font-bold transition flex items-center gap-1.5" title="অ্যাপ ইনস্টল করুন">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                    <span class="hidden sm:inline">Install</span>
+                </button>
+                <button id="lock-now-btn" onclick="lockAppNow()" class="hidden w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 flex items-center justify-center text-sm transition" title="অ্যাপ লক করুন">
+                    <i class="fa-solid fa-lock"></i>
+                </button>
+                <button onclick="openModal('updateModal')" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-slate-950 text-xs font-bold shadow-lg shadow-emerald-500/20 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>আপডেট</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- TAB 1: HOME DASHBOARD -->
+        <div id="view-home" class="app-view p-4 space-y-5">
+            
+            <!-- First Time Setup Prompt -->
+            <div id="setup-banner" class="hidden bg-gradient-to-br from-emerald-900/50 via-slate-900 to-slate-900 border border-emerald-500/40 rounded-2xl p-4 shadow-lg">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-lg shrink-0 mt-0.5">
+                        <i class="fa-solid fa-flag-checkered"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h2 class="text-sm font-bold text-white">প্রথম দিনের তথ্য ও গোল সেট করুন!</h2>
+                        <p class="text-xs text-slate-300 mt-1">সঠিক BMI, পানির চাহিদা এবং ওজন ও বডি প্রোগ্রেস ট্র্যাক করতে আপনার তথ্য দিন।</p>
+                        <button onclick="openModal('goalModal')" class="mt-3 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold shadow">
+                            এখনই সেট করুন
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Goal & Streak Card -->
+            <div class="bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/40 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+                <div class="space-y-1 pr-2">
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">
+                        <i class="fa-solid fa-bullseye"></i> আমার জিম গোল
+                    </span>
+                    <h2 class="text-base font-bold text-white leading-snug" id="display-goal-note">ফিট ও শক্তিশালী শরীর গঠন</h2>
+                    <p class="text-xs text-slate-400" id="display-start-date">শুরু: আজ</p>
+                </div>
+                <div class="bg-slate-950/90 border border-slate-800 rounded-2xl px-3.5 py-2.5 text-center shrink-0">
+                    <div class="flex items-center justify-center gap-1 text-amber-400 text-lg font-bold">
+                        <i class="fa-solid fa-fire"></i>
+                        <span id="stat-streak">0</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 block">Day Streak</span>
+                </div>
+            </div>
+
+            <!-- Today's Quick Attendance -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <span class="text-[11px] text-slate-400 block" id="today-date-label">আজকের তারিখ</span>
+                        <h3 class="text-sm font-bold text-white" id="today-status-text">আজকে কি জিম করেছেন?</h3>
+                    </div>
+                    <button onclick="switchTab('calendar')" class="text-xs text-emerald-400 font-semibold">ক্যালেন্ডার →</button>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="markAttendanceToday('present')" class="py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
+                        <i class="fa-solid fa-check"></i> গিয়েছি
+                    </button>
+                    <button onclick="markAttendanceToday('absent')" class="py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
+                        <i class="fa-solid fa-xmark"></i> যাইনি
+                    </button>
+                    <button onclick="markAttendanceToday('rest')" class="py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
+                        <i class="fa-solid fa-bed"></i> Rest
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Progress Cards (Weight & Chest) -->
+            <div class="grid grid-cols-2 gap-3">
+                <!-- Weight -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <div class="flex items-center justify-between text-slate-400 mb-1">
+                        <span class="text-xs font-medium">ওজন (Weight)</span>
+                        <i class="fa-solid fa-weight-scale text-blue-400 text-sm"></i>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span class="text-2xl font-bold text-white" id="stat-current-weight">--</span>
+                        <span class="text-xs text-slate-400">kg</span>
+                    </div>
+                    <div class="mt-1">
+                        <span id="stat-weight-diff" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0 kg</span>
+                    </div>
+                    <div class="mt-3">
+                        <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                            <span>শুরু: <b id="stat-start-weight" class="text-slate-200">--</b></span>
+                            <span>গোল: <b id="stat-goal-weight" class="text-emerald-400">--</b></span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-1.5">
+                            <div id="progress-weight" class="bg-blue-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chest -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <div class="flex items-center justify-between text-slate-400 mb-1">
+                        <span class="text-xs font-medium">বুক (Chest)</span>
+                        <i class="fa-solid fa-child-reaching text-purple-400 text-sm"></i>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span class="text-2xl font-bold text-white" id="stat-current-chest">--</span>
+                        <span class="text-xs text-slate-400">inch</span>
+                    </div>
+                    <div class="mt-1">
+                        <span id="stat-chest-diff" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0"</span>
+                    </div>
+                    <div class="mt-3">
+                        <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                            <span>শুরু: <b id="stat-start-chest" class="text-slate-200">--</b>"</span>
+                            <span>গোল: <b id="stat-goal-chest" class="text-emerald-400">--</b>"</span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-1.5">
+                            <div id="progress-chest" class="bg-purple-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Body Measurements Breakdown -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-ruler-combined text-purple-400"></i>
+                        শরীরের মাপ ও পরিবর্তন
+                    </h3>
+                    <button onclick="openModal('updateModal')" class="text-xs text-emerald-400 font-semibold">+ আপডেট দিন</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="body-measurements-list"></div>
+            </div>
+
+            <!-- Daily Water Tracker Mini Widget -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+                            <i class="fa-solid fa-droplet text-sky-400"></i> আজকের পানি পান ট্র্যাকার
+                        </h3>
+                        <p class="text-[11px] text-slate-400">আপনার ওজন ও জিমের সময় অনুযায়ী লক্ষ্য: <strong class="text-sky-400" id="water-target-display">3.0 লিটার</strong></p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="updateWaterGlass(-1)" class="w-8 h-8 rounded-xl bg-slate-800 text-slate-300 font-bold">-</button>
+                        <span class="text-sm font-bold text-sky-400 min-w-[45px] text-center" id="water-current-display">0.0 L</span>
+                        <button onclick="updateWaterGlass(1)" class="w-8 h-8 rounded-xl bg-sky-500 text-slate-950 font-bold">+</button>
+                    </div>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2 mt-2">
+                    <div id="water-progress-bar" class="bg-sky-400 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Accurate Health Insights (Based on Age, Gender, Height, Weight, Activity) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-heart-pulse text-rose-400"></i>
+                        পার্সোনাল হেলথ ক্যালকুলেশন
+                    </h3>
+                    <span class="text-[10px] text-slate-400" id="insight-user-meta">বয়স ও উচ্চতা অনুযায়ী</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800/80">
+                        <p class="text-[10px] text-slate-400">সঠিক BMI</p>
+                        <p class="text-lg font-bold text-white mt-0.5" id="insight-bmi">--</p>
+                        <span class="text-[10px] font-semibold text-emerald-400 block truncate" id="insight-bmi-status">--</span>
+                    </div>
+                    <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800/80">
+                        <p class="text-[10px] text-slate-400">দৈনিক ক্যালোরি</p>
+                        <p class="text-lg font-bold text-amber-400 mt-0.5" id="insight-calories">--</p>
+                        <span class="text-[10px] text-slate-400 block">kcal / দিন</span>
+                    </div>
+                    <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800/80">
+                        <p class="text-[10px] text-slate-400">প্রোটিন চাহিদা</p>
+                        <p class="text-lg font-bold text-purple-400 mt-0.5" id="insight-protein">--</p>
+                        <span class="text-[10px] text-slate-400 block">গ্রাম / দিন</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: ATTENDANCE CALENDAR & LOGS -->
+        <div id="view-calendar" class="app-view hidden p-4 space-y-5">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-white">জিম উপস্থিতি ক্যালেন্ডার</h2>
+                        <p class="text-xs text-slate-400">তারিখে ক্লিক করে উপস্থিতি পরিবর্তন করুন</p>
+                    </div>
+                    <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                        <button onclick="changeMonth(-1)" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+                        <span id="calendar-month-year" class="text-xs font-bold px-2 min-w-[95px] text-center">Dec 2026</span>
+                        <button onclick="changeMonth(1)" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+                    </div>
+                </div>
+
+                <!-- Summary Pills -->
+                <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+                    <div class="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-2">
+                        <p class="text-lg font-bold text-emerald-400" id="cal-present-count">0</p>
+                        <p class="text-[10px] text-slate-300">জিম করেছেন</p>
+                    </div>
+                    <div class="bg-rose-500/10 border border-rose-500/20 rounded-xl p-2">
+                        <p class="text-lg font-bold text-rose-400" id="cal-missed-count">0</p>
+                        <p class="text-[10px] text-slate-300">মিস করেছেন</p>
+                    </div>
+                    <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-2">
+                        <p class="text-lg font-bold text-amber-400" id="cal-rest-count">0</p>
+                        <p class="text-[10px] text-slate-300">Rest Day</p>
+                    </div>
+                </div>
+
+                <!-- Calendar Days Header -->
+                <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-400 mb-2">
+                    <div>রবি</div><div>সোম</div><div>মঙ্গল</div><div>বুধ</div><div>বৃহঃ</div><div>শুক্র</div><div>শনি</div>
+                </div>
+                <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+
+                <div class="flex justify-center gap-4 mt-4 pt-3 border-t border-slate-800 text-[11px] text-slate-400">
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> গিয়েছি</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> যাইনি</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Rest</span>
+                </div>
+            </div>
+
+            <!-- Measurement Update History -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                <h3 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left text-amber-400"></i>
+                    আপডেট হিস্ট্রি (Logs)
+                </h3>
+                <div id="history-list" class="space-y-2.5"></div>
+            </div>
+        </div>
+
+        <!-- TAB 3: PROGRESS GRAPHS (OVERALL & INDIVIDUAL) -->
+        <div id="view-graph" class="app-view hidden p-4 space-y-5">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                <div class="mb-4">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line text-emerald-400"></i>
+                        প্রোগ্রেস গ্রাফ (Analytics)
+                    </h2>
+                    <p class="text-xs text-slate-400">সবগুলো একসাথে অথবা আলাদা আলাদা মাপের গ্রাফ দেখুন</p>
+                </div>
+
+                <!-- Filter Pills -->
+                <div class="flex gap-1.5 overflow-x-auto pb-2 mb-3">
+                    <button onclick="setChartMode('overall')" id="chart-btn-overall" class="chart-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 whitespace-nowrap transition">সবগুলো (Overall)</button>
+                    <button onclick="setChartMode('weight')" id="chart-btn-weight" class="chart-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 whitespace-nowrap transition">ওজন (Weight)</button>
+                    <button onclick="setChartMode('chest')" id="chart-btn-chest" class="chart-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 whitespace-nowrap transition">বুক (Chest)</button>
+                    <button onclick="setChartMode('biceps')" id="chart-btn-biceps" class="chart-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 whitespace-nowrap transition">বাইসেপ (Biceps)</button>
+                    <button onclick="setChartMode('waist')" id="chart-btn-waist" class="chart-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 whitespace-nowrap transition">কোমর (Waist)</button>
+                </div>
+
+                <!-- Canvas Container -->
+                <div class="relative w-full h-64 bg-slate-950/70 rounded-2xl p-3 border border-slate-800">
+                    <canvas id="progressChart"></canvas>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-2 text-center" id="chart-helper-note">* সবগুলো মাপ একসাথে দেখানো হচ্ছে (ওজন kg এবং বডি মাপ inch)।</p>
+            </div>
+
+            <!-- Overall Gain Summary Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                <h3 class="text-sm font-bold text-white mb-3">শুরু থেকে মোট পরিবর্তন (Total Gain/Loss)</h3>
+                <div class="grid grid-cols-2 gap-3" id="gain-summary-grid"></div>
+            </div>
+        </div>
+
+        <!-- TAB 4: TOOLS (REST TIMER & WORKOUT ROUTINE) -->
+        <div id="view-tools" class="app-view hidden p-4 space-y-5">
+            <!-- Rest Timer -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 text-center">
+                <span class="text-xs font-bold text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full">সেট রেস্ট টাইমার (Rest Timer)</span>
+                <div class="text-5xl font-bold text-white my-4 font-mono" id="timer-display">01:00</div>
+                <div class="flex justify-center gap-2 mb-4">
+                    <button onclick="setTimerPreset(45)" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-semibold text-slate-300 hover:bg-slate-700">45s</button>
+                    <button onclick="setTimerPreset(60)" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-semibold text-slate-300 hover:bg-slate-700">60s</button>
+                    <button onclick="setTimerPreset(90)" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-semibold text-slate-300 hover:bg-slate-700">90s</button>
+                    <button onclick="setTimerPreset(120)" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-semibold text-slate-300 hover:bg-slate-700">2m</button>
+                </div>
+                <div class="flex justify-center gap-3">
+                    <button onclick="toggleTimer()" id="timer-start-btn" class="px-6 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm shadow">শুরু করুন</button>
+                    <button onclick="resetTimer()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold text-sm">রিসেট</button>
+                </div>
+            </div>
+
+            <!-- Weekly Workout Split -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-clipboard-list text-emerald-400"></i>
+                        সাপ্তাহিক ওয়ার্কআউট রুটিন
+                    </h3>
+                    <button onclick="openModal('routineModal')" class="text-xs text-emerald-400 font-semibold">এডিট করুন</button>
+                </div>
+                <div class="space-y-2" id="workout-routine-list"></div>
+            </div>
+        </div>
+
+        <!-- TAB 5: SETTINGS & PROFILE (LOGO, LOCK, PREFERENCES) -->
+        <div id="view-profile" class="app-view hidden p-4 space-y-5">
+            <!-- User Info Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center gap-4">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-slate-950 flex items-center justify-center text-2xl font-bold shrink-0">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+                <div class="overflow-hidden flex-1">
+                    <h2 class="text-base font-bold text-white truncate" id="profile-user-name">ইউজার</h2>
+                    <p class="text-xs text-slate-400 truncate" id="profile-user-email">email@example.com</p>
+                    <span class="inline-flex items-center gap-1 text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded mt-1">
+                        <i class="fa-solid fa-cloud-check"></i> Cloud Sync Active
+                    </span>
+                </div>
+            </div>
+
+            <!-- 1. App Logo Selector (Custom Brand Logo + 2 Extra Styles) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-icons text-emerald-400"></i>
+                    অ্যাপ লোগো স্টাইল নির্বাচন
+                </h3>
+                <div class="grid grid-cols-3 gap-2.5">
+                    <button onclick="setLogoStyle('perfit')" id="logo-opt-perfit" class="p-2.5 rounded-2xl bg-slate-950 border-2 border-emerald-500 flex flex-col items-center gap-2 transition">
+                        <div class="w-11 h-11 rounded-xl bg-[#161b26] flex items-center justify-center shadow overflow-hidden">
+                            <img src="./logo.png" alt="Per-FitTrack Logo" onerror="this.onerror=null; this.src='https://placehold.co/100x100/161b26/10b981?text=PF';" class="w-full h-full object-cover">
+                        </div>
+                        <span class="text-[11px] font-bold text-white">১. অফিশিয়াল</span>
+                    </button>
+                    <button onclick="setLogoStyle('dumbbell')" id="logo-opt-dumbbell" class="p-2.5 rounded-2xl bg-slate-950 border-2 border-slate-800 flex flex-col items-center gap-2 transition">
+                        <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 text-xl font-bold shadow">
+                            <i class="fa-solid fa-dumbbell"></i>
+                        </div>
+                        <span class="text-[11px] font-bold text-white">২. ডাম্বেল প্রো</span>
+                    </button>
+                    <button onclick="setLogoStyle('shield')" id="logo-opt-shield" class="p-2.5 rounded-2xl bg-slate-950 border-2 border-slate-800 flex flex-col items-center gap-2 transition">
+                        <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-amber-500 to-rose-500 flex items-center justify-center text-white text-xl font-bold shadow">
+                            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                                <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z"/>
+                                <path d="M8 12h8M9 9v6M15 9v6" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <span class="text-[11px] font-bold text-white">৩. শিল্ড ব্যাজ</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Security Lock Settings (PIN & Pattern) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
+                            <i class="fa-solid fa-shield-halved"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-white">অ্যাপ সিকিউরিটি লক</h3>
+                            <p class="text-xs text-slate-400" id="pin-status-label">বর্তমানে বন্ধ আছে</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 pt-1">
+                    <button onclick="openModal('pinSetupModal')" class="py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-emerald-400 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-hashtag"></i> PIN লক সেটআপ
+                    </button>
+                    <button onclick="openModal('patternSetupModal')" class="py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-sky-400 flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-diagram-project"></i> Pattern লক সেটআপ
+                    </button>
+                </div>
+
+                <div id="pin-disable-box" class="hidden pt-2 border-t border-slate-800 flex justify-between items-center">
+                    <span class="text-xs text-slate-400">সিকিউরিটি লক বন্ধ করতে চান?</span>
+                    <button onclick="removeAppPin()" class="text-xs text-rose-400 font-semibold hover:underline">লক রিমুভ করুন</button>
+                </div>
+            </div>
+
+            <!-- 3. General Preferences & Extra Settings -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-purple-400"></i>
+                    অ্যাপ সেটিংস ও পছন্দসমূহ
+                </h3>
+
+                <!-- Weight Unit Selector -->
+                <div class="flex items-center justify-between bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <div>
+                        <p class="text-xs font-bold text-white">ওজনের একক (Weight Unit)</p>
+                        <p class="text-[10px] text-slate-400">কেজি (kg) অথবা পাউন্ড (lbs)</p>
+                    </div>
+                    <div class="flex bg-slate-900 p-1 rounded-lg border border-slate-800">
+                        <button onclick="setWeightUnit('kg')" id="unit-btn-kg" class="px-3 py-1 rounded text-xs font-bold bg-emerald-500 text-slate-950">KG</button>
+                        <button onclick="setWeightUnit('lbs')" id="unit-btn-lbs" class="px-3 py-1 rounded text-xs font-bold text-slate-400">LBS</button>
+                    </div>
+                </div>
+
+                <!-- Daily Gym Reminder Time -->
+                <div class="flex items-center justify-between bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <div>
+                        <p class="text-xs font-bold text-white">দৈনিক জিম রিমাইন্ডার সময়</p>
+                        <p class="text-[10px] text-slate-400">আপনার জিমের নির্ধারিত সময়</p>
+                    </div>
+                    <input type="time" id="setting-reminder-time" onchange="saveReminderTime(this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white">
+                </div>
+
+                <button onclick="openModal('goalModal')" class="w-full py-3 px-4 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 flex items-center justify-between text-sm text-white transition">
+                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-bullseye text-emerald-400"></i> বয়স, উচ্চতা ও জিম গোল পরিবর্তন</span>
+                    <i class="fa-solid fa-chevron-right text-xs text-slate-500"></i>
+                </button>
+
+                <button onclick="exportDataBackup()" class="w-full py-3 px-4 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 flex items-center justify-between text-sm text-sky-400 transition">
+                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-download"></i> ডেটা ব্যাকআপ ডাউনলোড (JSON)</span>
+                    <i class="fa-solid fa-chevron-right text-xs text-slate-500"></i>
+                </button>
+
+                <button id="settings-install-btn" onclick="triggerPwaInstall()" class="w-full py-3 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 flex items-center justify-between text-sm text-emerald-400 font-bold transition">
+                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-mobile-screen"></i> মোবাইল অ্যাপ হিসেবে ইনস্টল করুন (PWA)</span>
+                    <i class="fa-solid fa-download text-xs"></i>
+                </button>
+
+                <button onclick="logoutUser()" class="w-full py-3 px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 flex items-center justify-between text-sm text-rose-400 font-semibold transition">
+                    <span class="flex items-center gap-2.5"><i class="fa-solid fa-right-from-bracket"></i> লগআউট করুন (Logout)</span>
+                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- BOTTOM NAVIGATION BAR (MOBILE APP STYLE) -->
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[520px] md:max-w-[960px] z-40 bg-slate-900/95 backdrop-blur-lg border-t border-slate-800 px-2 py-1.5 flex justify-around items-center">
+            <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center py-1.5 px-3 rounded-xl text-emerald-400 transition">
+                <i class="fa-solid fa-house text-lg"></i>
+                <span class="text-[10px] font-semibold mt-0.5">হোম</span>
+            </button>
+            <button onclick="switchTab('calendar')" id="nav-calendar" class="nav-btn flex flex-col items-center py-1.5 px-3 rounded-xl text-slate-400 hover:text-white transition">
+                <i class="fa-regular fa-calendar-check text-lg"></i>
+                <span class="text-[10px] font-semibold mt-0.5">উপস্থিতি</span>
+            </button>
+            <button onclick="switchTab('graph')" id="nav-graph" class="nav-btn flex flex-col items-center py-1.5 px-3 rounded-xl text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-chart-line text-lg"></i>
+                <span class="text-[10px] font-semibold mt-0.5">গ্রাফ</span>
+            </button>
+            <button onclick="switchTab('tools')" id="nav-tools" class="nav-btn flex flex-col items-center py-1.5 px-3 rounded-xl text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-stopwatch text-lg"></i>
+                <span class="text-[10px] font-semibold mt-0.5">টুলস</span>
+            </button>
+            <button onclick="switchTab('profile')" id="nav-profile" class="nav-btn flex flex-col items-center py-1.5 px-3 rounded-xl text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-gear text-lg"></i>
+                <span class="text-[10px] font-semibold mt-0.5">সেটিংস</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODALS                                     -->
+    <!-- ========================================== -->
+
+    <!-- MODAL 1: Set Profile, Age, Gender, Goal & Day 1 Baseline -->
+    <div id="goalModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-bullseye text-emerald-400"></i>
+                    প্রোফাইল ও জিম গোল সেটআপ
+                </h3>
+                <button onclick="closeModal('goalModal')" class="text-slate-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <form onsubmit="saveGoalAndBaseline(event)" class="space-y-4">
+                <!-- Personal Info for Accurate BMI & Water -->
+                <div class="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 space-y-3">
+                    <h4 class="text-xs font-bold text-sky-400 uppercase">১. ব্যক্তিগত তথ্য (সঠিক BMI ও পানির হিসাবের জন্য)</h4>
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">বয়স (Age)</label>
+                            <input type="number" id="input-age" placeholder="22" required min="12" max="90" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">লিঙ্গ (Gender)</label>
+                            <select id="input-gender" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white">
+                                <option value="male">পুরুষ (Male)</option>
+                                <option value="female">নারী (Female)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">উচ্চতা (cm)</label>
+                            <input type="number" step="0.1" id="input-height" placeholder="170" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">জিম শুরুর তারিখ</label>
+                            <input type="date" id="input-start-date" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">দৈনিক জিম সময় (মিনিট)</label>
+                            <input type="number" id="input-workout-mins" placeholder="60" value="60" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Weight Goal -->
+                <div class="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 space-y-3">
+                    <h4 class="text-xs font-bold text-emerald-400 uppercase">২. ওজনের লক্ষ্য (Weight)</h4>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">প্রথম দিনের ওজন (kg)</label>
+                            <input type="number" step="0.1" id="input-start-weight" placeholder="55.0" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">টার্গেট ওজন (Goal kg)</label>
+                            <input type="number" step="0.1" id="input-goal-weight" placeholder="65.0" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Body Measurements -->
+                <div class="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 space-y-3">
+                    <h4 class="text-xs font-bold text-purple-400 uppercase">৩. বডি মেজারমেন্ট (Inch)</h4>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">শুরুর বুক (Chest)</label>
+                            <input type="number" step="0.1" id="input-start-chest" placeholder="34.0" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">টার্গেট বুক (Goal Chest)</label>
+                            <input type="number" step="0.1" id="input-goal-chest" placeholder="40.0" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">শুরুর বাইসেপ (Biceps)</label>
+                            <input type="number" step="0.1" id="input-start-biceps" placeholder="11.5" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">শুরুর কোমর (Waist)</label>
+                            <input type="number" step="0.1" id="input-start-waist" placeholder="30.0" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">আপনার মূল লক্ষ্য (Goal Title)</label>
+                    <input type="text" id="input-goal-note" placeholder="যেমন: ৬ মাসে ১০ কেজি মাসল গেইন" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+                </div>
+
+                <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-sm font-bold shadow-lg">
+                    তথ্য সেভ করুন
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: Daily/Weekly Progress Update -->
+    <div id="updateModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-emerald-400"></i>
+                    নতুন ওজন ও মাপ আপডেট
+                </h3>
+                <button onclick="closeModal('updateModal')" class="text-slate-400 hover:text-white p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <form onsubmit="saveProgressUpdate(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">তারিখ (Date)</label>
+                    <input type="date" id="upd-date" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">বর্তমান ওজন (kg) *</label>
+                        <input type="number" step="0.1" id="upd-weight" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">বুক / Chest (inch)</label>
+                        <input type="number" step="0.1" id="upd-chest" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">বাইসেপ / Biceps (inch)</label>
+                        <input type="number" step="0.1" id="upd-biceps" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">কোমর / Waist (inch)</label>
+                        <input type="number" step="0.1" id="upd-waist" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">ওয়ার্কআউট নোট</label>
+                    <input type="text" id="upd-note" placeholder="যেমন: আজকে চেস্ট ও শোল্ডার করলাম" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+                </div>
+
+                <div class="flex items-center gap-2 pt-1">
+                    <input type="checkbox" id="upd-mark-present" checked class="w-4 h-4 accent-emerald-500 rounded">
+                    <label for="upd-mark-present" class="text-xs text-slate-300">এই তারিখে জিম উপস্থিতি (Present) মার্ক করুন</label>
+                </div>
+
+                <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-sm font-bold shadow-lg">
+                    আপডেট সেভ করুন
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: PIN Setup Modal -->
+    <div id="pinSetupModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-xs w-full p-6 shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center text-xl mx-auto mb-3">
+                <i class="fa-solid fa-key"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white">৪-ডিজিটের পিন সেট করুন</h3>
+            <p class="text-xs text-slate-400 mt-1 mb-4">অ্যাপে দ্রুত প্রবেশের জন্য একটি ৪ সংখ্যার পিন দিন</p>
+            <form onsubmit="saveAppPin(event)" class="space-y-4">
+                <input type="password" id="new-pin-input" maxlength="4" pattern="\d{4}" inputmode="numeric" required placeholder="****" class="w-full text-center tracking-[1em] text-2xl font-bold bg-slate-950 border border-slate-700 rounded-xl py-3 text-white focus:border-emerald-500 focus:outline-none">
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeModal('pinSetupModal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">বাতিল</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-xs font-bold text-slate-950">পিন সেভ করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3B: Pattern Setup Modal -->
+    <div id="patternSetupModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-xs w-full p-6 shadow-2xl text-center">
+            <h3 class="text-lg font-bold text-white">নতুন Pattern আঁকুন</h3>
+            <p class="text-xs text-slate-400 mt-1 mb-4" id="pattern-setup-hint">কমপক্ষে ৪টি ডট যুক্ত করে প্যাটার্ন তৈরি করুন</p>
+            
+            <div class="relative w-[220px] h-[220px] mx-auto bg-slate-950 border border-slate-800 rounded-3xl p-4 pattern-grid mb-4" id="setup-pattern-box">
+                <svg id="setup-pattern-svg" class="absolute inset-0 w-full h-full pointer-events-none"></svg>
+                <div class="grid grid-cols-3 gap-5 w-full h-full place-items-center relative z-10">
+                    <div data-node="1" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                    <div data-node="2" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                    <div data-node="3" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                    <div data-node="4" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                    <div data-node="5" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                    <div data-node="6" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                    <div data-node="7" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                    <div data-node="8" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                    <div data-node="9" class="pattern-node w-5 h-5 rounded-full bg-slate-700 border-2 border-slate-500"></div>
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button type="button" onclick="closeModal('patternSetupModal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">বাতিল</button>
+                <button type="button" onclick="confirmPatternSetup()" class="flex-1 py-2.5 rounded-xl bg-emerald-500 text-xs font-bold text-slate-950">প্যাটার্ন সেভ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: Workout Routine Editor -->
+    <div id="routineModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 shadow-2xl max-h-[85vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <h3 class="text-base font-bold text-white">সাপ্তাহিক রুটিন এডিট করুন</h3>
+                <button onclick="closeModal('routineModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="saveRoutine(event)" class="space-y-2.5" id="routine-form-fields"></form>
+        </div>
+    </div>
+
+    <!-- MODAL 5: PWA Install Guide Modal (For iOS / Manual Browsers) -->
+    <div id="pwaInstallModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center">
+            <div class="w-16 h-16 rounded-2xl bg-[#161b26] border border-slate-700 mx-auto mb-3 overflow-hidden flex items-center justify-center shadow-lg">
+                <img src="./logo.png" alt="Per-FitTrack" onerror="this.onerror=null; this.src='https://placehold.co/100x100/161b26/10b981?text=PF';" class="w-full h-full object-cover">
+            </div>
+            <h3 class="text-lg font-bold text-white">Per-FitTrack অ্যাপ ইনস্টল করুন</h3>
+            <p class="text-xs text-slate-400 mt-1 mb-4">সরাসরি মোবাইলের হোম স্ক্রিন থেকে নেটিভ অ্যাপের মতো ব্যবহার করুন</p>
+
+            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 text-left space-y-3 text-xs text-slate-300 mb-5">
+                <div class="flex items-start gap-2.5">
+                    <i class="fa-brands fa-android text-emerald-400 text-base mt-0.5"></i>
+                    <div>
+                        <p class="font-bold text-white">Android (Chrome / Edge):</p>
+                        <p class="text-slate-400">ব্রাউজারের উপরে ডানপাশের <b class="text-white">⋮ (Three Dots)</b> মেনুতে ক্লিক করে <b class="text-emerald-400">"Install App"</b> অথবা <b class="text-emerald-400">"Add to Home screen"</b> চাপুন।</p>
+                    </div>
+                </div>
+                <div class="border-t border-slate-800 pt-2.5 flex items-start gap-2.5">
+                    <i class="fa-brands fa-apple text-sky-400 text-base mt-0.5"></i>
+                    <div>
+                        <p class="font-bold text-white">iPhone / iPad (Safari):</p>
+                        <p class="text-slate-400">নিচের <b class="text-sky-400">Share <i class="fa-solid fa-arrow-up-from-bracket"></i></b> বাটনে চাপ দিয়ে <b class="text-white">"Add to Home Screen"</b> সিলেক্ট করুন।</p>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="closeModal('pwaInstallModal')" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">বুঝেছি</button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- FIREBASE & APPLICATION LOGIC               -->
+    <!-- ========================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            onAuthStateChanged, 
+            signInWithEmailAndPassword, 
+            createUserWithEmailAndPassword, 
+            updateProfile,
+            GoogleAuthProvider, 
+            signInWithPopup, 
+            signOut 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            doc, 
+            setDoc, 
+            onSnapshot 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Your provided Firebase Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyDLf612_qehA33D5WCGNk_xK9AQ0fK-QUc",
+            authDomain: "per-fittrack.firebaseapp.com",
+            projectId: "per-fittrack",
+            storageBucket: "per-fittrack.firebasestorage.app",
+            messagingSenderId: "425127350972",
+            appId: "1:425127350972:web:60ca70bdf2e94e1aab76b9"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const googleProvider = new GoogleAuthProvider();
+
+        // Global State
+        let currentUser = null;
+        let unsubscribeSnapshot = null;
+        let authMode = 'login';
+        let pinBuffer = '';
+        let isPinUnlocked = false;
+        let currentTab = 'home';
+        let currentCalendarDate = new Date();
+        let chartMode = 'overall';
+        let chartInstance = null;
+        let tempSetupPattern = '';
+
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        // Default App Data Structure
+        let appData = {
+            isSetup: false,
+            lockType: null, // 'pin' | 'pattern' | null
+            pinCode: null,
+            patternCode: null,
+            logoStyle: localStorage.getItem('perfit_logo') || 'perfit',
+            weightUnit: 'kg',
+            reminderTime: '17:00',
+            profile: {
+                age: 22,
+                gender: 'male',
+                height: 170,
+                workoutMins: 60,
+                startDate: todayStr,
+                startWeight: 55.0,
+                goalWeight: 65.0,
+                startChest: 34.0,
+                goalChest: 40.0,
+                startBiceps: 11.5,
+                startWaist: 30.0,
+                goalNote: 'ফিট ও শক্তিশালী শরীর গঠন'
+            },
+            attendance: {},
+            logs: [],
+            waterLogs: {},
+            routine: {
+                'শনিবার': 'Chest & Triceps',
+                'রবিবার': 'Back & Biceps',
+                'সোমবার': 'Legs & Abs',
+                'মঙ্গলবার': 'Shoulders & Traps',
+                'বুধবার': 'Full Body / Cardio',
+                'বৃহস্পতিবার': 'Arms & Core',
+                'শুক্রবার': 'Rest Day'
+            }
+        };
+
+        // --- Render Brand Logo (Uses ./logo.png + Extra Styles) ---
+        function renderBrandLogos(style) {
+            const perfitLarge = `
+                <div class="w-24 h-24 rounded-[24px] bg-[#161b26] border border-slate-700/70 flex items-center justify-center shadow-2xl shadow-emerald-500/15 overflow-hidden">
+                    <img src="./logo.png" alt="Per-FitTrack Logo" onerror="this.onerror=null; this.src='https://placehold.co/200x200/161b26/10b981?text=Per-FitTrack';" class="w-full h-full object-cover">
+                </div>`;
+
+            const perfitSmall = `
+                <div class="w-10 h-10 rounded-xl bg-[#161b26] border border-slate-700/80 flex items-center justify-center shadow-md overflow-hidden">
+                    <img src="./logo.png" alt="Per-FitTrack" onerror="this.onerror=null; this.src='https://placehold.co/100x100/161b26/10b981?text=PF';" class="w-full h-full object-cover">
+                </div>`;
+
+            const dumbbellLarge = `
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 text-3xl font-bold shadow-lg shadow-emerald-500/20">
+                    <i class="fa-solid fa-dumbbell"></i>
+                </div>`;
+            const shieldLarge = `
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-rose-500/20">
+                    <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z"/>
+                        <path d="M8 12h8M9 9v6M15 9v6" stroke-linecap="round"/>
+                    </svg>
+                </div>`;
+
+            const dumbbellSmall = `
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 font-bold text-lg shadow-md">
+                    <i class="fa-solid fa-dumbbell"></i>
+                </div>`;
+            const shieldSmall = `
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-rose-500 flex items-center justify-center text-white shadow-md">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                        <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z"/>
+                        <path d="M8 12h8M9 9v6M15 9v6" stroke-linecap="round"/>
+                    </svg>
+                </div>`;
+
+            let largeHTML = perfitLarge;
+            let smallHTML = perfitSmall;
+            if (style === 'dumbbell') { largeHTML = dumbbellLarge; smallHTML = dumbbellSmall; }
+            else if (style === 'shield') { largeHTML = shieldLarge; smallHTML = shieldSmall; }
+
+            ['splash-logo-box', 'auth-logo-box', 'lock-logo-box'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerHTML = largeHTML;
+            });
+            const headerEl = document.getElementById('header-logo-box');
+            if (headerEl) headerEl.innerHTML = smallHTML;
+        }
+        renderBrandLogos(appData.logoStyle);
+
+        // --- Auth State Listener (No Login Flash!) ---
+        onAuthStateChanged(auth, (user) => {
+            const splash = document.getElementById('splash-screen');
+
+            if (user) {
+                currentUser = user;
+                document.getElementById('auth-screen').classList.add('hidden');
+                
+                const displayName = user.displayName || user.email.split('@')[0];
+                document.getElementById('header-user-greeting').textContent = `হ্যালো, ${displayName}`;
+                document.getElementById('profile-user-name').textContent = displayName;
+                document.getElementById('profile-user-email').textContent = user.email;
+
+                const userDocRef = doc(db, 'users', user.uid);
+                if (unsubscribeSnapshot) unsubscribeSnapshot();
+
+                unsubscribeSnapshot = onSnapshot(userDocRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        const cloudData = docSnap.data();
+                        // Backward compatibility if old pinCode existed without lockType
+                        if (cloudData.pinCode && !cloudData.lockType) {
+                            cloudData.lockType = 'pin';
+                        }
+                        appData = {
+                            ...appData,
+                            ...cloudData,
+                            profile: { ...appData.profile, ...(cloudData.profile || {}) },
+                            routine: { ...appData.routine, ...(cloudData.routine || {}) }
+                        };
+                        if (appData.logoStyle) {
+                            localStorage.setItem('perfit_logo', appData.logoStyle);
+                            renderBrandLogos(appData.logoStyle);
+                        }
+                    } else {
+                        saveDataToCloud();
+                    }
+
+                    // Hide splash screen smoothly once initial state is resolved
+                    splash.classList.add('hidden');
+
+                    // Show Lock Screen or Main App
+                    const hasActiveLock = (appData.lockType === 'pin' && appData.pinCode) || (appData.lockType === 'pattern' && appData.patternCode);
+                    if (hasActiveLock && !isPinUnlocked) {
+                        showLockScreen();
+                    } else {
+                        document.getElementById('pin-lock-screen').classList.add('hidden');
+                        document.getElementById('main-app').classList.remove('hidden');
+                    }
+
+                    updateUI();
+                }, (error) => {
+                    splash.classList.add('hidden');
+                    console.error("Firestore error:", error);
+                    showToast("ডেটা সিঙ্ক করতে সমস্যা হচ্ছে।", "warning");
+                });
+
+            } else {
+                currentUser = null;
+                isPinUnlocked = false;
+                if (unsubscribeSnapshot) unsubscribeSnapshot();
+                splash.classList.add('hidden');
+                document.getElementById('auth-screen').classList.remove('hidden');
+                document.getElementById('pin-lock-screen').classList.add('hidden');
+                document.getElementById('main-app').classList.add('hidden');
+            }
+        });
+
+        function showLockScreen() {
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('pin-lock-screen').classList.remove('hidden');
+            const pinBox = document.getElementById('lock-mode-pin');
+            const patternBox = document.getElementById('lock-mode-pattern');
+            const promptText = document.getElementById('pin-prompt-text');
+
+            if (appData.lockType === 'pattern') {
+                pinBox.classList.add('hidden');
+                patternBox.classList.remove('hidden');
+                promptText.textContent = 'প্রবেশ করতে আপনার প্যাটার্ন আঁকুন';
+            } else {
+                patternBox.classList.add('hidden');
+                pinBox.classList.remove('hidden');
+                promptText.textContent = 'প্রবেশ করতে আপনার ৪-ডিজিটের পিন দিন';
+            }
+        }
+
+        // --- Auth Functions ---
+        window.switchAuthMode = function(mode) {
+            authMode = mode;
+            const nameField = document.getElementById('signup-name-field');
+            const submitBtn = document.getElementById('auth-submit-btn');
+            const tabLogin = document.getElementById('tab-login');
+            const tabSignup = document.getElementById('tab-signup');
+
+            if (mode === 'signup') {
+                nameField.classList.remove('hidden');
+                submitBtn.textContent = 'অ্যাকাউন্ট তৈরি করুন';
+                tabSignup.className = 'py-2 text-sm font-semibold rounded-lg bg-emerald-500 text-slate-950 transition';
+                tabLogin.className = 'py-2 text-sm font-semibold rounded-lg text-slate-400 hover:text-white transition';
+            } else {
+                nameField.classList.add('hidden');
+                submitBtn.textContent = 'লগইন করুন';
+                tabLogin.className = 'py-2 text-sm font-semibold rounded-lg bg-emerald-500 text-slate-950 transition';
+                tabSignup.className = 'py-2 text-sm font-semibold rounded-lg text-slate-400 hover:text-white transition';
+            }
+        };
+
+        window.handleEmailAuth = async function(e) {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value.trim();
+            const password = document.getElementById('auth-password').value;
+            const name = document.getElementById('auth-name').value.trim();
+
+            try {
+                if (authMode === 'signup') {
+                    const cred = await createUserWithEmailAndPassword(auth, email, password);
+                    if (name) await updateProfile(cred.user, { displayName: name });
+                    showToast('অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!', 'success');
+                } else {
+                    await signInWithEmailAndPassword(auth, email, password);
+                    isPinUnlocked = true; // Direct entry right after fresh login
+                    showToast('স্বাগতম! লগইন সফল হয়েছে।', 'success');
+                }
+            } catch (error) {
+                showToast(error.message, 'warning');
+            }
+        };
+
+        window.handleGoogleLogin = async function() {
+            try {
+                await signInWithPopup(auth, googleProvider);
+                isPinUnlocked = true;
+                showToast('Google লগইন সফল হয়েছে!', 'success');
+            } catch (error) {
+                showToast(error.message, 'warning');
+            }
+        };
+
+        window.logoutUser = async function() {
+            await signOut(auth);
+            showToast('লগআউট সম্পন্ন হয়েছে।', 'success');
+        };
+
+        // --- PIN Lock Functions ---
+        window.enterPinDigit = function(digit) {
+            if (pinBuffer.length < 4) {
+                pinBuffer += digit;
+                updatePinDots();
+                if (pinBuffer.length === 4) {
+                    setTimeout(verifyPin, 150);
+                }
+            }
+        };
+
+        window.backspacePin = function() {
+            pinBuffer = pinBuffer.slice(0, -1);
+            updatePinDots();
+        };
+
+        function updatePinDots() {
+            for (let i = 0; i < 4; i++) {
+                const dot = document.getElementById(`dot-${i}`);
+                if (i < pinBuffer.length) dot.classList.add('filled');
+                else dot.classList.remove('filled');
+            }
+        }
+
+        function verifyPin() {
+            if (pinBuffer === appData.pinCode) {
+                isPinUnlocked = true;
+                pinBuffer = '';
+                updatePinDots();
+                document.getElementById('pin-lock-screen').classList.add('hidden');
+                document.getElementById('main-app').classList.remove('hidden');
+                updateUI();
+            } else {
+                showToast('ভুল পিন! আবার চেষ্টা করুন।', 'warning');
+                pinBuffer = '';
+                updatePinDots();
+            }
+        }
+
+        window.saveAppPin = async function(e) {
+            e.preventDefault();
+            const newPin = document.getElementById('new-pin-input').value;
+            if (!/^\d{4}$/.test(newPin)) {
+                showToast('অবশ্যই ৪ সংখ্যার পিন দিতে হবে।', 'warning');
+                return;
+            }
+            appData.lockType = 'pin';
+            appData.pinCode = newPin;
+            isPinUnlocked = true;
+            await saveDataToCloud();
+            document.getElementById('new-pin-input').value = '';
+            closeModal('pinSetupModal');
+            showToast('৪-ডিজিটের PIN লক চালু হয়েছে!', 'success');
+        };
+
+        // --- Pattern Lock Engine (Touch & Mouse) ---
+        function initPatternPad(boxId, svgId, onComplete) {
+            const box = document.getElementById(boxId);
+            const svg = document.getElementById(svgId);
+            const nodes = Array.from(box.querySelectorAll('.pattern-node'));
+            let selected = [];
+            let isDrawing = false;
+
+            function resetPad() {
+                selected = [];
+                nodes.forEach(n => n.classList.remove('active'));
+                svg.innerHTML = '';
+            }
+
+            function drawLines(cursorPos = null) {
+                const boxRect = box.getBoundingClientRect();
+                let points = selected.map(id => {
+                    const node = nodes.find(n => n.dataset.node === id);
+                    const r = node.getBoundingClientRect();
+                    return { x: r.left - boxRect.left + r.width / 2, y: r.top - boxRect.top + r.height / 2 };
+                });
+
+                let html = '';
+                for (let i = 0; i < points.length - 1; i++) {
+                    html += `<line x1="${points[i].x}" y1="${points[i].y}" x2="${points[i+1].x}" y2="${points[i+1].y}" stroke="#10b981" stroke-width="4" stroke-linecap="round" />`;
+                }
+                if (cursorPos && points.length > 0) {
+                    const last = points[points.length - 1];
+                    html += `<line x1="${last.x}" y1="${last.y}" x2="${cursorPos.x}" y2="${cursorPos.y}" stroke="#34d399" stroke-width="3" stroke-dasharray="4" stroke-linecap="round" />`;
+                }
+                svg.innerHTML = html;
+            }
+
+            function checkHit(clientX, clientY) {
+                const boxRect = box.getBoundingClientRect();
+                nodes.forEach(node => {
+                    const r = node.getBoundingClientRect();
+                    const cx = r.left + r.width / 2;
+                    const cy = r.top + r.height / 2;
+                    const dist = Math.hypot(clientX - cx, clientY - cy);
+                    if (dist < 26 && !selected.includes(node.dataset.node)) {
+                        selected.push(node.dataset.node);
+                        node.classList.add('active');
+                    }
+                });
+                drawLines({ x: clientX - boxRect.left, y: clientY - boxRect.top });
+            }
+
+            const startDraw = (e) => {
+                isDrawing = true;
+                resetPad();
+                const pt = e.touches ? e.touches[0] : e;
+                checkHit(pt.clientX, pt.clientY);
+            };
+            const moveDraw = (e) => {
+                if (!isDrawing) return;
+                e.preventDefault();
+                const pt = e.touches ? e.touches[0] : e;
+                checkHit(pt.clientX, pt.clientY);
+            };
+            const endDraw = () => {
+                if (!isDrawing) return;
+                isDrawing = false;
+                drawLines(null);
+                if (selected.length > 0) {
+                    onComplete(selected.join(''), resetPad);
+                }
+            };
+
+            box.addEventListener('mousedown', startDraw);
+            window.addEventListener('mousemove', moveDraw);
+            window.addEventListener('mouseup', endDraw);
+            box.addEventListener('touchstart', startDraw, { passive: false });
+            box.addEventListener('touchmove', moveDraw, { passive: false });
+            box.addEventListener('touchend', endDraw);
+        }
+
+        // Initialize Unlock Pattern Pad
+        initPatternPad('unlock-pattern-box', 'unlock-pattern-svg', (code, resetPad) => {
+            if (code === appData.patternCode) {
+                isPinUnlocked = true;
+                resetPad();
+                document.getElementById('pin-lock-screen').classList.add('hidden');
+                document.getElementById('main-app').classList.remove('hidden');
+                updateUI();
+            } else {
+                showToast('ভুল প্যাটার্ন! আবার চেষ্টা করুন।', 'warning');
+                setTimeout(resetPad, 300);
+            }
+        });
+
+        // Initialize Setup Pattern Pad
+        initPatternPad('setup-pattern-box', 'setup-pattern-svg', (code, resetPad) => {
+            if (code.length < 4) {
+                showToast('কমপক্ষে ৪টি ডট যুক্ত করুন!', 'warning');
+                tempSetupPattern = '';
+                setTimeout(resetPad, 300);
+            } else {
+                tempSetupPattern = code;
+                document.getElementById('pattern-setup-hint').innerHTML = `<span class="text-emerald-400 font-bold">✓ প্যাটার্ন প্রস্তুত (${code.length} ডট)। সেভ বাটনে চাপ দিন।</span>`;
+            }
+        });
+
+        window.confirmPatternSetup = async function() {
+            if (!tempSetupPattern || tempSetupPattern.length < 4) {
+                showToast('আগে কমপক্ষে ৪টি ডট দিয়ে প্যাটার্ন আঁকুন।', 'warning');
+                return;
+            }
+            appData.lockType = 'pattern';
+            appData.patternCode = tempSetupPattern;
+            isPinUnlocked = true;
+            tempSetupPattern = '';
+            await saveDataToCloud();
+            closeModal('patternSetupModal');
+            showToast('Pattern লক সফলভাবে চালু হয়েছে!', 'success');
+        };
+
+        window.removeAppPin = async function() {
+            appData.lockType = null;
+            appData.pinCode = null;
+            appData.patternCode = null;
+            await saveDataToCloud();
+            showToast('অ্যাপ লক বন্ধ করা হয়েছে।', 'success');
+        };
+
+        window.lockAppNow = function() {
+            const hasLock = (appData.lockType === 'pin' && appData.pinCode) || (appData.lockType === 'pattern' && appData.patternCode);
+            if (!hasLock) {
+                showToast('আগে সেটিংস থেকে PIN বা Pattern লক সেট করুন।', 'warning');
+                return;
+            }
+            isPinUnlocked = false;
+            pinBuffer = '';
+            updatePinDots();
+            showLockScreen();
+        };
+
+        // --- Helper: Save Data to Cloud Firestore ---
+        async function saveDataToCloud() {
+            if (!currentUser) return;
+            try {
+                await setDoc(doc(db, 'users', currentUser.uid), appData, { merge: true });
+            } catch (err) {
+                console.error("Save error:", err);
+                showToast("ক্লাউডে সেভ করতে সমস্যা হয়েছে!", "warning");
+            }
+        }
+
+        // --- Settings Functions ---
+        window.setLogoStyle = async function(style) {
+            appData.logoStyle = style;
+            localStorage.setItem('perfit_logo', style);
+            renderBrandLogos(style);
+            await saveDataToCloud();
+            showToast('অ্যাপ লোগো পরিবর্তন করা হয়েছে!', 'success');
+        };
+
+        window.setWeightUnit = async function(unit) {
+            appData.weightUnit = unit;
+            await saveDataToCloud();
+            showToast(`ওজনের একক ${unit.toUpperCase()} সেট করা হয়েছে।`, 'success');
+        };
+
+        window.saveReminderTime = async function(timeVal) {
+            appData.reminderTime = timeVal;
+            await saveDataToCloud();
+            showToast(`জিম রিমাইন্ডার সময় ${timeVal} সেভ হয়েছে।`, 'success');
+        };
+
+        window.exportDataBackup = function() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appData, null, 2));
+            const dlAnchor = document.createElement('a');
+            dlAnchor.setAttribute("href", dataStr);
+            dlAnchor.setAttribute("download", `Per-FitTrack-Backup-${todayStr}.json`);
+            document.body.appendChild(dlAnchor);
+            dlAnchor.click();
+            dlAnchor.remove();
+            showToast('ব্যাকআপ ফাইল ডাউনলোড হয়েছে!', 'success');
+        };
+
+        // --- Navigation Tabs ---
+        window.switchTab = function(tabName) {
+            currentTab = tabName;
+            document.querySelectorAll('.app-view').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-emerald-400');
+                btn.classList.add('text-slate-400');
+            });
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.classList.remove('text-slate-400');
+            activeBtn.classList.add('text-emerald-400');
+
+            if (tabName === 'graph') {
+                setTimeout(renderChart, 50);
+            }
+        };
+
+        // --- Modals ---
+        window.openModal = function(id) {
+            if (id === 'goalModal') {
+                const p = appData.profile;
+                document.getElementById('input-age').value = p.age || 22;
+                document.getElementById('input-gender').value = p.gender || 'male';
+                document.getElementById('input-height').value = p.height || 170;
+                document.getElementById('input-workout-mins').value = p.workoutMins || 60;
+                document.getElementById('input-start-date').value = p.startDate || todayStr;
+                document.getElementById('input-start-weight').value = p.startWeight || '';
+                document.getElementById('input-goal-weight').value = p.goalWeight || '';
+                document.getElementById('input-start-chest').value = p.startChest || '';
+                document.getElementById('input-goal-chest').value = p.goalChest || '';
+                document.getElementById('input-start-biceps').value = p.startBiceps || '';
+                document.getElementById('input-start-waist').value = p.startWaist || '';
+                document.getElementById('input-goal-note').value = p.goalNote || '';
+            } else if (id === 'updateModal') {
+                document.getElementById('upd-date').value = todayStr;
+                const latest = getLatestMeasurements();
+                document.getElementById('upd-weight').value = latest.weight || '';
+                document.getElementById('upd-chest').value = latest.chest || '';
+                document.getElementById('upd-biceps').value = latest.biceps || '';
+                document.getElementById('upd-waist').value = latest.waist || '';
+                document.getElementById('upd-note').value = '';
+            } else if (id === 'routineModal') {
+                const days = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার'];
+                const container = document.getElementById('routine-form-fields');
+                container.innerHTML = days.map(day => `
+                    <div class="flex items-center gap-2">
+                        <span class="w-24 text-xs font-semibold text-slate-300">${day}</span>
+                        <input type="text" id="routine-${day}" value="${appData.routine[day] || ''}" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                    </div>
+                `).join('') + `<button type="submit" class="w-full py-2.5 mt-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">রুটিন সেভ করুন</button>`;
+            }
+            document.getElementById(id).classList.remove('hidden');
+        };
+
+        window.closeModal = function(id) {
+            document.getElementById(id).classList.add('hidden');
+        };
+
+        // --- Save Profile & Goal ---
+        window.saveGoalAndBaseline = async function(e) {
+            e.preventDefault();
+            const age = parseInt(document.getElementById('input-age').value);
+            const gender = document.getElementById('input-gender').value;
+            const height = parseFloat(document.getElementById('input-height').value);
+            const workoutMins = parseInt(document.getElementById('input-workout-mins').value) || 60;
+            const startDate = document.getElementById('input-start-date').value;
+            const startWeight = parseFloat(document.getElementById('input-start-weight').value);
+            const goalWeight = parseFloat(document.getElementById('input-goal-weight').value);
+            const startChest = parseFloat(document.getElementById('input-start-chest').value);
+            const goalChest = parseFloat(document.getElementById('input-goal-chest').value);
+            const startBiceps = parseFloat(document.getElementById('input-start-biceps').value) || 0;
+            const startWaist = parseFloat(document.getElementById('input-start-waist').value) || 0;
+            const goalNote = document.getElementById('input-goal-note').value || 'ফিট ও শক্তিশালী শরীর গঠন';
+
+            appData.profile = {
+                age, gender, height, workoutMins, startDate,
+                startWeight, goalWeight, startChest, goalChest,
+                startBiceps, startWaist, goalNote
+            };
+
+            if (appData.logs.length === 0) {
+                appData.logs.push({
+                    date: startDate,
+                    weight: startWeight,
+                    chest: startChest,
+                    biceps: startBiceps,
+                    waist: startWaist,
+                    note: 'প্রথম দিন (Day 1 Baseline)'
+                });
+                appData.attendance[startDate] = 'present';
+            } else {
+                // Update Day 1 log if dates match
+                const day1Idx = appData.logs.findIndex(l => l.date === startDate);
+                if (day1Idx > -1) {
+                    appData.logs[day1Idx] = {
+                        ...appData.logs[day1Idx],
+                        weight: startWeight,
+                        chest: startChest,
+                        biceps: startBiceps,
+                        waist: startWaist
+                    };
+                }
+            }
+
+            appData.isSetup = true;
+            await saveDataToCloud();
+            closeModal('goalModal');
+            showToast('প্রোফাইল ও জিম গোল সেভ হয়েছে!', 'success');
+        };
+
+        // --- Save Progress Update ---
+        window.saveProgressUpdate = async function(e) {
+            e.preventDefault();
+            const date = document.getElementById('upd-date').value;
+            const weight = parseFloat(document.getElementById('upd-weight').value);
+            const latest = getLatestMeasurements();
+            const chest = parseFloat(document.getElementById('upd-chest').value) || latest.chest;
+            const biceps = parseFloat(document.getElementById('upd-biceps').value) || latest.biceps;
+            const waist = parseFloat(document.getElementById('upd-waist').value) || latest.waist;
+            const note = document.getElementById('upd-note').value || 'নিয়মিত আপডেট';
+            const markPresent = document.getElementById('upd-mark-present').checked;
+
+            const existingIdx = appData.logs.findIndex(l => l.date === date);
+            const entry = { date, weight, chest, biceps, waist, note };
+
+            if (existingIdx > -1) appData.logs[existingIdx] = entry;
+            else appData.logs.push(entry);
+
+            appData.logs.sort((a, b) => new Date(a.date) - new Date(b.date));
+            if (markPresent) appData.attendance[date] = 'present';
+
+            appData.isSetup = true;
+            await saveDataToCloud();
+            closeModal('updateModal');
+            showToast('নতুন প্রোগ্রেস সেভ হয়েছে!', 'success');
+        };
+
+        // --- Attendance ---
+        window.markAttendanceToday = async function(status) {
+            appData.attendance[todayStr] = status;
+            await saveDataToCloud();
+            const msg = status === 'present' ? 'দারুণ! আজকের জিম উপস্থিতি যুক্ত হয়েছে 💪' :
+                        status === 'absent' ? 'আজকে মিস হিসেবে মার্ক করা হয়েছে।' : 'আজকে Rest Day সেভ হয়েছে।';
+            showToast(msg, status === 'absent' ? 'warning' : 'success');
+        };
+
+        window.toggleDateAttendance = async function(dateStr) {
+            const current = appData.attendance[dateStr];
+            if (!current) appData.attendance[dateStr] = 'present';
+            else if (current === 'present') appData.attendance[dateStr] = 'absent';
+            else if (current === 'absent') appData.attendance[dateStr] = 'rest';
+            else delete appData.attendance[dateStr];
+            await saveDataToCloud();
+        };
+
+        window.changeMonth = function(delta) {
+            currentCalendarDate.setMonth(currentCalendarDate.getMonth() + delta);
+            renderCalendar();
+        };
+
+        // --- Water Tracker ---
+        window.updateWaterGlass = async function(delta) {
+            const current = appData.waterLogs[todayStr] || 0;
+            const updated = Math.max(0, +(current + delta * 0.25).toFixed(2)); // 250ml per glass
+            appData.waterLogs[todayStr] = updated;
+            await saveDataToCloud();
+        };
+
+        // --- Routine Save ---
+        window.saveRoutine = async function(e) {
+            e.preventDefault();
+            const days = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার'];
+            days.forEach(day => {
+                appData.routine[day] = document.getElementById(`routine-${day}`).value;
+            });
+            await saveDataToCloud();
+            closeModal('routineModal');
+            showToast('ওয়ার্কআউট রুটিন আপডেট হয়েছে!', 'success');
+        };
+
+        // --- Rest Timer Logic ---
+        let timerSeconds = 60;
+        let timerInterval = null;
+
+        window.setTimerPreset = function(sec) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timerSeconds = sec;
+            document.getElementById('timer-start-btn').textContent = 'শুরু করুন';
+            updateTimerDisplay();
+        };
+
+        window.toggleTimer = function() {
+            const btn = document.getElementById('timer-start-btn');
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                btn.textContent = 'চালু করুন';
+            } else {
+                btn.textContent = 'বিরতি (Pause)';
+                timerInterval = setInterval(() => {
+                    if (timerSeconds > 0) {
+                        timerSeconds--;
+                        updateTimerDisplay();
+                    } else {
+                        clearInterval(timerInterval);
+                        timerInterval = null;
+                        btn.textContent = 'শুরু করুন';
+                        showToast('রেস্ট টাইম শেষ! পরের সেট শুরু করুন 💪', 'success');
+                    }
+                }, 1000);
+            }
+        };
+
+        window.resetTimer = function() {
+            setTimerPreset(60);
+        };
+
+        function updateTimerDisplay() {
+            const mins = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+            const secs = String(timerSeconds % 60).padStart(2, '0');
+            document.getElementById('timer-display').textContent = `${mins}:${secs}`;
+        }
+
+        // --- Helpers ---
+        function getLatestMeasurements() {
+            if (!appData.logs || appData.logs.length === 0) {
+                return {
+                    weight: appData.profile.startWeight,
+                    chest: appData.profile.startChest,
+                    biceps: appData.profile.startBiceps,
+                    waist: appData.profile.startWaist
+                };
+            }
+            return appData.logs[appData.logs.length - 1];
+        }
+
+        // --- Main UI Render ---
+        function updateUI() {
+            const p = appData.profile;
+            const latest = getLatestMeasurements();
+
+            // Setup banner
+            document.getElementById('setup-banner').classList.toggle('hidden', appData.isSetup);
+
+            // Logo & Settings UI Sync
+            const currentLogo = appData.logoStyle || 'perfit';
+            document.getElementById('logo-opt-perfit').className = `p-2.5 rounded-2xl bg-slate-950 border-2 ${currentLogo === 'perfit' ? 'border-emerald-500' : 'border-slate-800'} flex flex-col items-center gap-2 transition`;
+            document.getElementById('logo-opt-dumbbell').className = `p-2.5 rounded-2xl bg-slate-950 border-2 ${currentLogo === 'dumbbell' ? 'border-emerald-500' : 'border-slate-800'} flex flex-col items-center gap-2 transition`;
+            document.getElementById('logo-opt-shield').className = `p-2.5 rounded-2xl bg-slate-950 border-2 ${currentLogo === 'shield' ? 'border-emerald-500' : 'border-slate-800'} flex flex-col items-center gap-2 transition`;
+
+            const unit = appData.weightUnit || 'kg';
+            document.getElementById('unit-btn-kg').className = `px-3 py-1 rounded text-xs font-bold ${unit === 'kg' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`;
+            document.getElementById('unit-btn-lbs').className = `px-3 py-1 rounded text-xs font-bold ${unit === 'lbs' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'}`;
+            document.getElementById('setting-reminder-time').value = appData.reminderTime || '17:00';
+
+            // Lock status in Profile & Header
+            const lockBtn = document.getElementById('lock-now-btn');
+            const pinLabel = document.getElementById('pin-status-label');
+            const pinDisableBox = document.getElementById('pin-disable-box');
+            const hasLock = (appData.lockType === 'pin' && appData.pinCode) || (appData.lockType === 'pattern' && appData.patternCode);
+            if (hasLock) {
+                lockBtn.classList.remove('hidden');
+                pinLabel.textContent = appData.lockType === 'pattern' ? 'সক্রিয় আছে (Pattern Lock)' : 'সক্রিয় আছে (৪-ডিজিট PIN)';
+                pinLabel.className = 'text-xs text-emerald-400 font-semibold';
+                pinDisableBox.classList.remove('hidden');
+            } else {
+                lockBtn.classList.add('hidden');
+                pinLabel.textContent = 'বর্তমানে বন্ধ আছে';
+                pinLabel.className = 'text-xs text-slate-400';
+                pinDisableBox.classList.add('hidden');
+            }
+
+            // Goal Banner
+            document.getElementById('display-goal-note').textContent = p.goalNote || 'ফিট ও শক্তিশালী শরীর গঠন';
+            document.getElementById('display-start-date').textContent = `শুরু: ${formatDateBn(p.startDate)}`;
+            document.getElementById('today-date-label').textContent = formatDateBn(todayStr);
+
+            // Today Attendance Status
+            const todayStatus = appData.attendance[todayStr];
+            const statusTextEl = document.getElementById('today-status-text');
+            if (todayStatus === 'present') statusTextEl.innerHTML = '<span class="text-emerald-400 font-bold">✓ আজকে জিম সম্পন্ন!</span>';
+            else if (todayStatus === 'absent') statusTextEl.innerHTML = '<span class="text-rose-400 font-bold">✕ আজকে জিম মিস</span>';
+            else if (todayStatus === 'rest') statusTextEl.innerHTML = '<span class="text-amber-400 font-bold">☕ আজকে Rest Day</span>';
+            else statusTextEl.textContent = 'আজকে কি জিম করেছেন?';
+
+            document.getElementById('stat-streak').textContent = calculateStreak();
+
+            // Weight & Chest Cards
+            document.getElementById('stat-current-weight').textContent = latest.weight || '--';
+            document.getElementById('stat-start-weight').textContent = p.startWeight || '--';
+            document.getElementById('stat-goal-weight').textContent = p.goalWeight || '--';
+
+            const wDiff = +(latest.weight - p.startWeight).toFixed(1);
+            const wDiffEl = document.getElementById('stat-weight-diff');
+            wDiffEl.textContent = (wDiff > 0 ? `+${wDiff}` : wDiff) + ' kg';
+            wDiffEl.className = `text-[11px] font-bold px-2 py-0.5 rounded-full ${wDiff > 0 ? 'bg-emerald-500/20 text-emerald-400' : wDiff < 0 ? 'bg-amber-500/20 text-amber-400' : 'bg-slate-800 text-slate-300'}`;
+
+            const totalW = Math.abs(p.goalWeight - p.startWeight);
+            const achievedW = Math.abs(latest.weight - p.startWeight);
+            let wPct = totalW > 0 ? Math.min(100, Math.max(0, (achievedW / totalW) * 100)) : 0;
+            if ((p.goalWeight > p.startWeight && latest.weight < p.startWeight) || (p.goalWeight < p.startWeight && latest.weight > p.startWeight)) wPct = 0;
+            document.getElementById('progress-weight').style.width = `${wPct}%`;
+
+            // Chest
+            document.getElementById('stat-current-chest').textContent = latest.chest || '--';
+            document.getElementById('stat-start-chest').textContent = p.startChest || '--';
+            document.getElementById('stat-goal-chest').textContent = p.goalChest || '--';
+
+            const cDiff = +(latest.chest - p.startChest).toFixed(1);
+            const cDiffEl = document.getElementById('stat-chest-diff');
+            cDiffEl.textContent = (cDiff > 0 ? `+${cDiff}` : cDiff) + '"';
+            cDiffEl.className = `text-[11px] font-bold px-2 py-0.5 rounded-full ${cDiff > 0 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-800 text-slate-300'}`;
+
+            const totalC = Math.abs(p.goalChest - p.startChest);
+            const achievedC = Math.max(0, latest.chest - p.startChest);
+            const cPct = totalC > 0 ? Math.min(100, (achievedC / totalC) * 100) : 0;
+            document.getElementById('progress-chest').style.width = `${cPct}%`;
+
+            // Render Sub-components
+            renderBodyStats(p, latest);
+            renderAccurateInsights(p, latest.weight);
+            renderCalendar();
+            renderHistory();
+            renderRoutine();
+            renderGainSummary(p, latest);
+            if (currentTab === 'graph') renderChart();
+        }
+
+        function renderAccurateInsights(profile, weightKg) {
+            const hMeters = (profile.height || 170) / 100;
+            const age = profile.age || 22;
+            const gender = profile.gender || 'male';
+            const workoutMins = profile.workoutMins || 60;
+
+            // 1. Accurate BMI & Age-Adjusted Context
+            const bmi = +(weightKg / (hMeters * hMeters)).toFixed(1);
+            let bmiStatus = 'স্বাভাবিক (Normal)';
+            let statusColor = 'text-emerald-400';
+
+            if (age < 18) {
+                bmiStatus = bmi < 17.5 ? 'কম ওজন (Youth)' : bmi > 24.5 ? 'বেশি ওজন (Youth)' : 'স্বাভাবিক (Youth)';
+            } else {
+                if (bmi < 18.5) { bmiStatus = 'কম ওজন (Underweight)'; statusColor = 'text-amber-400'; }
+                else if (bmi >= 25 && bmi < 30) { bmiStatus = 'ওভারওয়েট (Overweight)'; statusColor = 'text-amber-400'; }
+                else if (bmi >= 30) { bmiStatus = 'স্থূলতা (Obese)'; statusColor = 'text-rose-400'; }
+            }
+
+            document.getElementById('insight-bmi').textContent = bmi;
+            const bmiEl = document.getElementById('insight-bmi-status');
+            bmiEl.textContent = bmiStatus;
+            bmiEl.className = `text-[10px] font-semibold block truncate ${statusColor}`;
+            document.getElementById('insight-user-meta').textContent = `${age} বছর • ${gender === 'male' ? 'পুরুষ' : 'নারী'} • ${profile.height} cm`;
+
+            // 2. Accurate Water Intake (Weight + Age Factor + Workout Duration)
+            // Base: 35ml/kg (under 30), 30ml/kg (30-55), 25ml/kg (55+) + ~0.5L per 60 mins workout
+            let baseRate = age < 30 ? 0.035 : age <= 55 ? 0.032 : 0.028;
+            if (gender === 'female') baseRate -= 0.002;
+            const workoutExtra = (workoutMins / 60) * 0.5;
+            const waterTarget = +(weightKg * baseRate + workoutExtra).toFixed(1);
+
+            document.getElementById('water-target-display').textContent = `${waterTarget} লিটার`;
+            const waterToday = appData.waterLogs[todayStr] || 0;
+            document.getElementById('water-current-display').textContent = `${waterToday.toFixed(2)} L`;
+            const waterPct = Math.min(100, (waterToday / waterTarget) * 100);
+            document.getElementById('water-progress-bar').style.width = `${waterPct}%`;
+
+            // 3. Mifflin-St Jeor BMR & TDEE Calories
+            let bmr = (10 * weightKg) + (6.25 * profile.height) - (5 * age);
+            bmr += (gender === 'male' ? 5 : -161);
+            const tdee = Math.round(bmr * 1.55); // Moderate gym activity
+            const goalCalories = profile.goalWeight > profile.startWeight ? tdee + 300 : profile.goalWeight < profile.startWeight ? tdee - 300 : tdee;
+            document.getElementById('insight-calories').textContent = goalCalories;
+
+            // 4. Protein Requirement
+            const protein = Math.round(weightKg * 1.8);
+            document.getElementById('insight-protein').textContent = `${protein}g`;
+        }
+
+        function renderBodyStats(profile, latest) {
+            const items = [
+                { label: 'ওজন (Weight)', start: profile.startWeight, curr: latest.weight, unit: 'kg', icon: 'fa-weight-scale', color: 'text-blue-400' },
+                { label: 'বুক (Chest)', start: profile.startChest, curr: latest.chest, unit: 'inch', icon: 'fa-child-reaching', color: 'text-purple-400' },
+                { label: 'বাইসেপ (Biceps)', start: profile.startBiceps, curr: latest.biceps, unit: 'inch', icon: 'fa-hand-fist', color: 'text-emerald-400' },
+                { label: 'কোমর (Waist)', start: profile.startWaist, curr: latest.waist, unit: 'inch', icon: 'fa-arrows-left-right', color: 'text-amber-400' },
+            ];
+
+            document.getElementById('body-measurements-list').innerHTML = items.map(item => {
+                const diff = +((item.curr || 0) - (item.start || 0)).toFixed(1);
+                const badge = diff > 0 ? `<span class="text-emerald-400 text-[11px] font-bold">+${diff} ${item.unit}</span>` :
+                              diff < 0 ? `<span class="text-rose-400 text-[11px] font-bold">${diff} ${item.unit}</span>` :
+                              `<span class="text-slate-500 text-[11px]">0 ${item.unit}</span>`;
+
+                return `
+                    <div class="flex items-center justify-between bg-slate-950 p-3 rounded-xl border border-slate-800/80">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center ${item.color}">
+                                <i class="fa-solid ${item.icon} text-xs"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-semibold text-slate-200">${item.label}</p>
+                                <p class="text-[10px] text-slate-500">শুরু: ${item.start || '--'} ${item.unit}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm font-bold text-white">${item.curr || '--'} <span class="text-[10px] font-normal text-slate-400">${item.unit}</span></p>
+                            ${badge}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderCalendar() {
+            const year = currentCalendarDate.getFullYear();
+            const month = currentCalendarDate.getMonth();
+            const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            document.getElementById('calendar-month-year').textContent = `${monthNames[month]} ${year}`;
+
+            // Totals
+            let present = 0, missed = 0, rest = 0;
+            Object.values(appData.attendance).forEach(v => {
+                if (v === 'present') present++;
+                else if (v === 'absent') missed++;
+                else if (v === 'rest') rest++;
+            });
+            document.getElementById('cal-present-count').textContent = present;
+            document.getElementById('cal-missed-count').textContent = missed;
+            document.getElementById('cal-rest-count').textContent = rest;
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            for (let i = 0; i < firstDay; i++) {
+                grid.innerHTML += `<div class="h-10 rounded-xl bg-slate-950/30"></div>`;
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const status = appData.attendance[dateStr];
+                const isToday = dateStr === todayStr;
+
+                let cls = 'bg-slate-950 text-slate-300 border-slate-800/80';
+                let dot = '';
+                if (status === 'present') {
+                    cls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 font-bold';
+                    dot = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-0.5"></span>';
+                } else if (status === 'absent') {
+                    cls = 'bg-rose-500/20 text-rose-300 border-rose-500/50 font-bold';
+                    dot = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400 mt-0.5"></span>';
+                } else if (status === 'rest') {
+                    cls = 'bg-amber-500/20 text-amber-300 border-amber-500/50';
+                    dot = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 mt-0.5"></span>';
+                }
+                if (isToday) cls += ' ring-2 ring-white/50';
+
+                grid.innerHTML += `
+                    <button onclick="toggleDateAttendance('${dateStr}')" class="h-10 rounded-xl border ${cls} flex flex-col items-center justify-center text-xs active:scale-95 transition">
+                        <span>${day}</span>
+                        ${dot}
+                    </button>
+                `;
+            }
+        }
+
+        // --- Fixed & Upgraded Chart (Overall + Individual) ---
+        window.setChartMode = function(mode) {
+            chartMode = mode;
+            document.querySelectorAll('.chart-filter-btn').forEach(btn => {
+                btn.className = 'chart-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 whitespace-nowrap transition';
+            });
+            document.getElementById(`chart-btn-${mode}`).className = 'chart-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 whitespace-nowrap transition';
+            renderChart();
+        };
+
+        window.renderChart = function() {
+            const canvas = document.getElementById('progressChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            // Ensure at least Day 1 baseline is plotted if logs empty
+            const p = appData.profile;
+            const sourceLogs = appData.logs.length > 0 ? appData.logs : [{
+                date: p.startDate || todayStr,
+                weight: p.startWeight || 55,
+                chest: p.startChest || 34,
+                biceps: p.startBiceps || 11.5,
+                waist: p.startWaist || 30
+            }];
+
+            const labels = sourceLogs.map(l => formatDateShort(l.date));
+            let datasets = [];
+
+            if (chartMode === 'overall') {
+                document.getElementById('chart-helper-note').textContent = '* সবগুলো মাপ একসাথে দেখানো হচ্ছে (ওজন kg এবং বডি মাপ inch)।';
+                datasets = [
+                    {
+                        label: 'ওজন (kg)',
+                        data: sourceLogs.map(l => l.weight),
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 2.5,
+                        tension: 0.3,
+                        yAxisID: 'y'
+                    },
+                    {
+                        label: 'বুক / Chest (in)',
+                        data: sourceLogs.map(l => l.chest),
+                        borderColor: '#a855f7',
+                        backgroundColor: 'rgba(168, 85, 247, 0.1)',
+                        borderWidth: 2.5,
+                        tension: 0.3,
+                        yAxisID: 'y1'
+                    },
+                    {
+                        label: 'বাইসেপ / Biceps (in)',
+                        data: sourceLogs.map(l => l.biceps),
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        borderWidth: 2.5,
+                        tension: 0.3,
+                        yAxisID: 'y1'
+                    },
+                    {
+                        label: 'কোমর / Waist (in)',
+                        data: sourceLogs.map(l => l.waist),
+                        borderColor: '#f59e0b',
+                        backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                        borderWidth: 2.5,
+                        tension: 0.3,
+                        yAxisID: 'y1'
+                    }
+                ];
+            } else {
+                const mapInfo = {
+                    weight: { label: 'ওজন (Weight - kg)', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.2)' },
+                    chest: { label: 'বুক (Chest - inch)', color: '#a855f7', bg: 'rgba(168, 85, 247, 0.2)' },
+                    biceps: { label: 'বাইসেপ (Biceps - inch)', color: '#10b981', bg: 'rgba(16, 185, 129, 0.2)' },
+                    waist: { label: 'কোমর (Waist - inch)', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.2)' }
+                };
+                const info = mapInfo[chartMode];
+                document.getElementById('chart-helper-note').textContent = `* শুধুমাত্র ${info.label} এর পরিবর্তন দেখানো হচ্ছে।`;
+                datasets = [{
+                    label: info.label,
+                    data: sourceLogs.map(l => l[chartMode]),
+                    borderColor: info.color,
+                    backgroundColor: info.bg,
+                    borderWidth: 3,
+                    pointRadius: 5,
+                    pointBackgroundColor: '#0f172a',
+                    pointBorderColor: info.color,
+                    fill: true,
+                    tension: 0.35
+                }];
+            }
+
+            if (chartInstance) chartInstance.destroy();
+
+            const scalesConfig = chartMode === 'overall' ? {
+                x: { grid: { color: 'rgba(51, 65, 85, 0.3)' }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+                y: {
+                    type: 'linear',
+                    position: 'left',
+                    title: { display: true, text: 'Weight (kg)', color: '#3b82f6', font: { size: 10 } },
+                    grid: { color: 'rgba(51, 65, 85, 0.3)' },
+                    ticks: { color: '#3b82f6', font: { size: 10 } }
+                },
+                y1: {
+                    type: 'linear',
+                    position: 'right',
+                    title: { display: true, text: 'Body (inch)', color: '#a855f7', font: { size: 10 } },
+                    grid: { drawOnChartArea: false },
+                    ticks: { color: '#a855f7', font: { size: 10 } }
+                }
+            } : {
+                x: { grid: { color: 'rgba(51, 65, 85, 0.3)' }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+                y: { grid: { color: 'rgba(51, 65, 85, 0.3)' }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+            };
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            display: chartMode === 'overall',
+                            labels: { color: '#cbd5e1', boxWidth: 12, font: { size: 11 } }
+                        }
+                    },
+                    scales: scalesConfig
+                }
+            });
+        };
+
+        function renderGainSummary(p, latest) {
+            const stats = [
+                { name: 'ওজন পরিবর্তন', val: +(latest.weight - p.startWeight).toFixed(1), unit: 'kg' },
+                { name: 'বুক (Chest)', val: +(latest.chest - p.startChest).toFixed(1), unit: 'inch' },
+                { name: 'বাইসেপ (Biceps)', val: +((latest.biceps || 0) - (p.startBiceps || 0)).toFixed(1), unit: 'inch' },
+                { name: 'কোমর (Waist)', val: +((latest.waist || 0) - (p.startWaist || 0)).toFixed(1), unit: 'inch' }
+            ];
+            document.getElementById('gain-summary-grid').innerHTML = stats.map(s => `
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <p class="text-[11px] text-slate-400">${s.name}</p>
+                    <p class="text-lg font-bold mt-0.5 ${s.val > 0 ? 'text-emerald-400' : s.val < 0 ? 'text-amber-400' : 'text-slate-300'}">
+                        ${s.val > 0 ? '+' + s.val : s.val} <span class="text-xs font-normal">${s.unit}</span>
+                    </p>
+                </div>
+            `).join('');
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            if (!appData.logs || appData.logs.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">এখনো কোনো আপডেট নেই।</p>`;
+                return;
+            }
+            const reversed = [...appData.logs].reverse();
+            container.innerHTML = reversed.map(log => `
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800/80 text-xs">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="font-bold text-emerald-400">${formatDateBn(log.date)}</span>
+                        <span class="bg-slate-900 px-2 py-0.5 rounded font-bold text-white">${log.weight} kg</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2 text-[11px] text-slate-400">
+                        ${log.chest ? `<span>Chest: <b class="text-slate-200">${log.chest}"</b></span>` : ''}
+                        ${log.biceps ? `<span>• Biceps: <b class="text-slate-200">${log.biceps}"</b></span>` : ''}
+                        ${log.waist ? `<span>• Waist: <b class="text-slate-200">${log.waist}"</b></span>` : ''}
+                    </div>
+                    ${log.note ? `<p class="text-[11px] text-slate-500 italic mt-1">"${log.note}"</p>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function renderRoutine() {
+            const days = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার'];
+            const container = document.getElementById('workout-routine-list');
+            container.innerHTML = days.map(day => `
+                <div class="flex items-center justify-between bg-slate-950 px-3.5 py-2.5 rounded-xl border border-slate-800/80">
+                    <span class="text-xs font-bold text-slate-300">${day}</span>
+                    <span class="text-xs font-semibold text-emerald-400">${appData.routine[day] || 'Rest'}</span>
+                </div>
+            `).join('');
+        }
+
+        function calculateStreak() {
+            let streak = 0;
+            let d = new Date();
+            for (let i = 0; i < 365; i++) {
+                const ds = d.toISOString().split('T')[0];
+                const st = appData.attendance[ds];
+                if (st === 'present') streak++;
+                else if (st === 'rest') {}
+                else if (i === 0 && !st) {}
+                else break;
+                d.setDate(d.getDate() - 1);
+            }
+            return streak;
+        }
+
+        function formatDateBn(dateStr) {
+            if (!dateStr) return '';
+            const d = new Date(dateStr);
+            return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function formatDateShort(dateStr) {
+            if (!dateStr) return '';
+            const d = new Date(dateStr);
+            return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bg = type === 'success' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white';
+            toast.className = `${bg} px-4 py-3 rounded-2xl shadow-2xl text-xs font-semibold flex items-center gap-2 transition-all duration-300`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation'}"></i> <span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // ==========================================
+        // PWA SETUP (MANIFEST, SERVICE WORKER & INSTALL)
+        // ==========================================
+        let deferredInstallPrompt = null;
+
+        function initPWA() {
+            // 1. Dynamically inject Web App Manifest with absolute resolved URLs
+            const baseUrl = window.location.href.substring(0, window.location.href.lastIndexOf('/') + 1);
+            const manifestObj = {
+                name: "Per-FitTrack - Personal Gym & Fitness",
+                short_name: "Per-FitTrack",
+                description: "আপনার ব্যক্তিগত জিম ও ফিটনেস প্রোগ্রেস ট্র্যাকার",
+                start_url: window.location.href,
+                scope: baseUrl,
+                display: "standalone",
+                orientation: "portrait",
+                background_color: "#090d16",
+                theme_color: "#0f172a",
+                icons: [
+                    {
+                        src: baseUrl + "logo.png",
+                        sizes: "192x192",
+                        type: "image/png",
+                        purpose: "any maskable"
+                    },
+                    {
+                        src: baseUrl + "logo.png",
+                        sizes: "512x512",
+                        type: "image/png",
+                        purpose: "any maskable"
+                    }
+                ]
+            };
+
+            const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+            const manifestUrl = URL.createObjectURL(manifestBlob);
+            const linkEl = document.createElement('link');
+            linkEl.rel = 'manifest';
+            linkEl.href = manifestUrl;
+            document.head.appendChild(linkEl);
+
+            // 2. Register inline Service Worker (Required for Chrome PWA Install Prompt)
+            if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+                const swCode = `
+                    const CACHE_NAME = 'per-fittrack-v1';
+                    self.addEventListener('install', (e) => {
+                        self.skipWaiting();
+                    });
+                    self.addEventListener('activate', (e) => {
+                        e.waitUntil(clients.claim());
+                    });
+                    self.addEventListener('fetch', (e) => {
+                        e.respondWith(
+                            fetch(e.request).catch(() => caches.match(e.request))
+                        );
+                    });
+                `;
+                const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                const swUrl = URL.createObjectURL(swBlob);
+                navigator.serviceWorker.register(swUrl).catch(() => {});
+            }
+
+            // 3. Listen for Browser's Native Install Prompt
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                const headerBtn = document.getElementById('header-install-btn');
+                if (headerBtn) headerBtn.classList.remove('hidden');
+            });
+
+            window.addEventListener('appinstalled', () => {
+                deferredInstallPrompt = null;
+                const headerBtn = document.getElementById('header-install-btn');
+                const settingsBtn = document.getElementById('settings-install-btn');
+                if (headerBtn) headerBtn.classList.add('hidden');
+                if (settingsBtn) settingsBtn.classList.add('hidden');
+                showToast('Per-FitTrack সফলভাবে ইনস্টল হয়েছে! 🎉', 'success');
+            });
+
+            // Hide install buttons if already running in standalone installed app mode
+            if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+                const headerBtn = document.getElementById('header-install-btn');
+                const settingsBtn = document.getElementById('settings-install-btn');
+                if (headerBtn) headerBtn.classList.add('hidden');
+                if (settingsBtn) settingsBtn.classList.add('hidden');
+            }
+        }
+
+        window.triggerPwaInstall = async function() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                const { outcome } = await deferredInstallPrompt.userChoice;
+                if (outcome === 'accepted') {
+                    deferredInstallPrompt = null;
+                }
+            } else {
+                // Show instructions for iOS Safari or browsers where prompt was already dismissed
+                openModal('pwaInstallModal');
+            }
+        };
+
+        initPWA();
+    </script>
+</body>
+</html>
